@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>€100 → €1000 · 10-Day Flip Challenge</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-actual: #2a78d6;   /* blue — actual bankroll */
+    --series-target: #eb6834;   /* orange — target curve */
+    --good: #006300;
+    --bad: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-actual: #3987e5;
+      --series-target: #d95926;
+      --good: #0ca30c;
+      --bad: #e66767;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    line-height: 1.5;
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+  header h1 { font-size: 1.5rem; letter-spacing: -0.01em; }
+  header p { color: var(--text-secondary); font-size: 0.95rem; }
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+  .tile .value { font-size: 1.75rem; font-weight: 650; margin-top: 2px; }
+  .tile .sub { font-size: 0.8rem; color: var(--text-secondary); }
+  .value.pos { color: var(--good); }
+  .value.neg { color: var(--bad); }
+  h2 { font-size: 1.05rem; margin-bottom: 10px; }
+  form.txn { display: grid; grid-template-columns: 110px 1fr 120px auto; gap: 8px; align-items: end; }
+  @media (max-width: 640px) { form.txn { grid-template-columns: 1fr 1fr; } }
+  label.field { display: grid; gap: 3px; font-size: 0.78rem; color: var(--text-secondary); }
+  input, select, button {
+    font: inherit; color: inherit;
+    background: var(--page);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+  }
+  button.primary {
+    background: var(--series-actual); color: #fff; border: none;
+    font-weight: 600; cursor: pointer; padding: 8px 16px;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  button.ghost { background: none; cursor: pointer; color: var(--text-secondary); font-size: 0.8rem; padding: 4px 8px; }
+  button.ghost:hover { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chart-box { position: relative; }
+  .legend { display: flex; gap: 18px; font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 6px; flex-wrap: wrap; }
+  .legend .key { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .swatch.dashed { background: repeating-linear-gradient(90deg, var(--series-target) 0 4px, transparent 4px 7px); }
+  svg text { font-family: inherit; }
+  .tooltip {
+    position: absolute; pointer-events: none; display: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; font-size: 0.8rem; box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    white-space: nowrap; z-index: 2;
+  }
+  .settings-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  details.settings summary { cursor: pointer; color: var(--text-secondary); font-size: 0.85rem; }
+  .ideas { color: var(--text-secondary); font-size: 0.9rem; }
+  .ideas li { margin: 4px 0 4px 18px; }
+  .disclaimer { font-size: 0.78rem; color: var(--text-muted); }
+  .util { display: flex; gap: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>€100 → €1000 · 10-Day Flip Challenge</h1>
+    <p>Track your bankroll against the compound-growth curve. To 10× in 10 days you need
+       <strong id="rateLabel">≈ +25.9 % per day</strong> — log every buy and sell and see if you're on pace.</p>
+  </header>
+
+  <section class="card tiles" aria-label="Status">
+    <div class="tile"><div class="label">Bankroll</div><div class="value" id="tBankroll">€100.00</div><div class="sub" id="tProfit"></div></div>
+    <div class="tile"><div class="label">Today's target</div><div class="value" id="tTarget">–</div><div class="sub" id="tGap"></div></div>
+    <div class="tile"><div class="label">Day</div><div class="value" id="tDay">0 / 10</div><div class="sub" id="tDaysLeft"></div></div>
+    <div class="tile"><div class="label">Needed per remaining day</div><div class="value" id="tNeededRate">–</div><div class="sub">to still hit the goal</div></div>
+  </section>
+
+  <section class="card chart-box">
+    <h2>Progress vs target curve</h2>
+    <div class="legend">
+      <span class="key"><span class="swatch" style="background:var(--series-actual)"></span> Actual bankroll</span>
+      <span class="key"><span class="swatch dashed"></span> Target (compound)</span>
+    </div>
+    <svg id="chart" width="100%" height="300" role="img" aria-label="Line chart of actual bankroll versus the compound target curve"></svg>
+    <div class="tooltip" id="tooltip"></div>
+  </section>
+
+  <section class="card">
+    <h2>Log a transaction</h2>
+    <form class="txn" id="txnForm">
+      <label class="field">Type
+        <select id="fType">
+          <option value="sell">Sell / income</option>
+          <option value="buy">Buy / cost</option>
+        </select>
+      </label>
+      <label class="field">What
+        <input id="fDesc" placeholder="e.g. flipped desk lamp" required>
+      </label>
+      <label class="field">Amount (€)
+        <input id="fAmount" type="number" step="0.01" min="0.01" required>
+      </label>
+      <button class="primary" type="submit">Add</button>
+    </form>
+    <table id="txnTable" style="margin-top:12px">
+      <thead><tr><th>Date</th><th>Type</th><th>What</th><th class="num">Amount</th><th class="num">Balance</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Daily targets</h2>
+    <table id="targetTable">
+      <thead><tr><th>Day</th><th>Date</th><th class="num">Target (end of day)</th><th class="num">Profit needed that day</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Legit ways people actually run this challenge</h2>
+    <ul class="ideas">
+      <li><strong>Flipping:</strong> buy undervalued items (marketplace listings, thrift stores, clearance) and resell at market price. Furniture, tools, and electronics flip best.</li>
+      <li><strong>Services:</strong> €0-capital income — cleaning, moving help, tutoring, dog walking, small repairs. Reinvest the cash into flips.</li>
+      <li><strong>Arbitrage:</strong> local price gaps — buy where it's cheap, sell where demand is.</li>
+      <li><strong>Skills for hire:</strong> design, writing, spreadsheets — one €50 gig doubles a small bankroll fast.</li>
+    </ul>
+    <p class="disclaimer" style="margin-top:10px">⚠️ Nothing turns €100 into €1000 in 10 days reliably — that's ~26 % compounded daily. Anything promising guaranteed returns like that is a scam. This app only tracks a goal; it can't generate money, and hitting the target takes real work and some luck. Not financial advice.</p>
+  </section>
+
+  <section class="card">
+    <details class="settings">
+      <summary>Challenge settings · export / import / reset</summary>
+      <div class="settings-row" style="margin-top:12px">
+        <label class="field">Start (€)<input id="sStart" type="number" min="1" step="0.01" value="100"></label>
+        <label class="field">Goal (€)<input id="sGoal" type="number" min="1" step="0.01" value="1000"></label>
+        <label class="field">Days<input id="sDays" type="number" min="1" max="365" value="10"></label>
+        <label class="field">Start date<input id="sDate" type="date"></label>
+        <button class="primary" id="saveSettings" type="button">Save</button>
+      </div>
+      <div class="util">
+        <button type="button" id="btnExport">Export JSON</button>
+        <button type="button" id="btnImport">Import JSON</button>
+        <input type="file" id="fileImport" accept=".json" hidden>
+        <button type="button" id="btnReset" style="color:var(--bad)">Reset all</button>
+      </div>
+    </details>
+  </section>
+
+</div>
+
+<script>
+(() => {
+  const KEY = 'euroFlipChallenge.v1';
+  const $ = id => document.getElementById(id);
+  const fmt = n => '€' + n.toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+
+  let state = load();
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* corrupted storage falls through to defaults */ }
+    return { start: 100, goal: 1000, days: 10, startDate: todayISO(), txns: [] };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+  const dailyRate = () => Math.pow(state.goal / state.start, 1 / state.days);
+  const targetAt = d => state.start * Math.pow(dailyRate(), d);
+  function dayIndex(dateISO) {
+    return Math.floor((new Date(dateISO) - new Date(state.startDate)) / 86400000);
+  }
+  const balance = () => state.txns.reduce((b, t) => b + (t.type === 'sell' ? t.amount : -t.amount), state.start);
+  function balanceAtEndOfDay(d) {
+    let b = state.start;
+    for (const t of state.txns) if (dayIndex(t.date) <= d) b += (t.type === 'sell' ? t.amount : -t.amount);
+    return b;
+  }
+  function addDays(iso, n) {
+    const dt = new Date(iso); dt.setDate(dt.getDate() + n);
+    return dt.toISOString().slice(0, 10);
+  }
+  const shortDate = iso => new Date(iso).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+
+  function render() {
+    const bal = balance();
+    const today = Math.min(Math.max(dayIndex(todayISO()), 0), state.days);
+    const target = targetAt(Math.min(today + 1, state.days));
+    const daysLeft = Math.max(state.days - today, 0);
+    const profit = bal - state.start;
+    const gap = bal - targetAt(today);
+
+    $('rateLabel').textContent = '≈ +' + ((dailyRate() - 1) * 100).toFixed(1) + ' % per day';
+    $('tBankroll').textContent = fmt(bal);
+    $('tBankroll').className = 'value' + (profit > 0 ? ' pos' : profit < 0 ? ' neg' : '');
+    $('tProfit').textContent = (profit >= 0 ? '+' : '') + fmt(profit).replace('€', '€');
+    $('tTarget').textContent = fmt(target);
+    $('tGap').textContent = gap >= 0 ? 'ahead of curve by ' + fmt(gap) : 'behind curve by ' + fmt(-gap);
+    $('tDay').textContent = today + ' / ' + state.days;
+    $('tDaysLeft').textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left';
+    if (daysLeft > 0 && bal > 0) {
+      const need = (Math.pow(state.goal / bal, 1 / daysLeft) - 1) * 100;
+      $('tNeededRate').textContent = (need <= 0 ? '✓ done' : '+' + need.toFixed(1) + ' %');
+      $('tNeededRate').className = 'value' + (need <= 0 ? ' pos' : '');
+    } else {
+      $('tNeededRate').textContent = bal >= state.goal ? '✓ done' : '—';
+      $('tNeededRate').className = 'value' + (bal >= state.goal ? ' pos' : ' neg');
+    }
+
+    renderTxns();
+    renderTargets(today);
+    renderChart(today);
+
+    $('sStart').value = state.start; $('sGoal').value = state.goal;
+    $('sDays').value = state.days; $('sDate').value = state.startDate;
+  }
+
+  function renderTxns() {
+    const tb = $('txnTable').querySelector('tbody');
+    tb.innerHTML = '';
+    let running = state.start;
+    state.txns.forEach((t, i) => {
+      running += t.type === 'sell' ? t.amount : -t.amount;
+      const tr = document.createElement('tr');
+      const sign = t.type === 'sell' ? '+' : '−';
+      tr.innerHTML =
+        '<td>' + shortDate(t.date) + '</td>' +
+        '<td>' + (t.type === 'sell' ? 'Sell' : 'Buy') + '</td>' +
+        '<td></td>' +
+        '<td class="num" style="color:' + (t.type === 'sell' ? 'var(--good)' : 'var(--bad)') + '">' + sign + fmt(t.amount) + '</td>' +
+        '<td class="num">' + fmt(running) + '</td>' +
+        '<td><button class="ghost" data-i="' + i + '" aria-label="Delete">✕</button></td>';
+      tr.children[2].textContent = t.desc;
+      tb.appendChild(tr);
+    });
+    if (!state.txns.length) {
+      tb.innerHTML = '<tr><td colspan="6" style="color:var(--text-muted)">No transactions yet — log your first flip above.</td></tr>';
+    }
+  }
+
+  function renderTargets(today) {
+    const tb = $('targetTable').querySelector('tbody');
+    tb.innerHTML = '';
+    for (let d = 1; d <= state.days; d++) {
+      const tr = document.createElement('tr');
+      if (d === today + 1) tr.style.fontWeight = '650';
+      tr.innerHTML =
+        '<td>' + d + '</td>' +
+        '<td>' + shortDate(addDays(state.startDate, d - 1)) + '</td>' +
+        '<td class="num">' + fmt(targetAt(d)) + '</td>' +
+        '<td class="num">+' + fmt(targetAt(d) - targetAt(d - 1)) + '</td>';
+      tb.appendChild(tr);
+    }
+  }
+
+  function renderChart(today) {
+    const svg = $('chart');
+    const W = svg.clientWidth || 800, H = 300;
+    const m = { t: 12, r: 16, b: 28, l: 52 };
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+    const targets = Array.from({ length: state.days + 1 }, (_, d) => targetAt(d));
+    const actuals = Array.from({ length: today + 1 }, (_, d) => balanceAtEndOfDay(d));
+    const yMax = Math.max(state.goal, ...actuals) * 1.08;
+    const x = d => m.l + (d / state.days) * (W - m.l - m.r);
+    const y = v => H - m.b - (v / yMax) * (H - m.t - m.b);
+
+    let s = '';
+    // gridlines + y labels
+    const steps = 5;
+    for (let i = 0; i <= steps; i++) {
+      const v = (yMax / steps) * i, yy = y(v);
+      s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--grid)" stroke-width="1"/>';
+      s += '<text x="' + (m.l - 8) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="var(--text-muted)" style="font-variant-numeric:tabular-nums">€' + Math.round(v) + '</text>';
+    }
+    // x labels (day numbers)
+    for (let d = 0; d <= state.days; d++) {
+      s += '<text x="' + x(d) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="var(--text-muted)">' + d + '</text>';
+    }
+    s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="var(--baseline)" stroke-width="1"/>';
+
+    const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+    s += '<path d="' + path(targets.map((v, d) => [x(d), y(v)])) + '" fill="none" stroke="var(--series-target)" stroke-width="2" stroke-dasharray="5 4"/>';
+    if (actuals.length > 1) {
+      s += '<path d="' + path(actuals.map((v, d) => [x(d), y(v)])) + '" fill="none" stroke="var(--series-actual)" stroke-width="2"/>';
+    }
+    actuals.forEach((v, d) => {
+      s += '<circle cx="' + x(d) + '" cy="' + y(v) + '" r="4" fill="var(--series-actual)" stroke="var(--surface-1)" stroke-width="2"/>';
+    });
+    // goal marker
+    s += '<circle cx="' + x(state.days) + '" cy="' + y(state.goal) + '" r="4" fill="none" stroke="var(--series-target)" stroke-width="2"/>';
+
+    svg.innerHTML = s;
+
+    // hover: crosshair + tooltip
+    const tip = $('tooltip');
+    svg.onmousemove = ev => {
+      const rect = svg.getBoundingClientRect();
+      const px = (ev.clientX - rect.left) * (W / rect.width);
+      const d = Math.round(((px - m.l) / (W - m.l - m.r)) * state.days);
+      if (d < 0 || d > state.days) { tip.style.display = 'none'; return; }
+      const lines = ['<strong>Day ' + d + '</strong> · ' + shortDate(addDays(state.startDate, d)),
+                     'Target: ' + fmt(targets[d])];
+      if (d < actuals.length) lines.push('Actual: ' + fmt(actuals[d]));
+      tip.innerHTML = lines.join('<br>');
+      tip.style.display = 'block';
+      const bx = svg.parentElement.getBoundingClientRect();
+      let lx = ev.clientX - bx.left + 14;
+      if (lx + tip.offsetWidth > bx.width - 8) lx = ev.clientX - bx.left - tip.offsetWidth - 14;
+      tip.style.left = lx + 'px';
+      tip.style.top = (ev.clientY - bx.top - 10) + 'px';
+    };
+    svg.onmouseleave = () => { tip.style.display = 'none'; };
+  }
+
+  // --- events ---
+  $('txnForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const amount = parseFloat($('fAmount').value);
+    if (!(amount > 0)) return;
+    state.txns.push({ date: todayISO(), type: $('fType').value, desc: $('fDesc').value.trim(), amount });
+    save(); render();
+    $('fDesc').value = ''; $('fAmount').value = '';
+  });
+
+  $('txnTable').addEventListener('click', ev => {
+    const btn = ev.target.closest('button[data-i]');
+    if (!btn) return;
+    state.txns.splice(+btn.dataset.i, 1);
+    save(); render();
+  });
+
+  $('saveSettings').addEventListener('click', () => {
+    state.start = parseFloat($('sStart').value) || 100;
+    state.goal = parseFloat($('sGoal').value) || 1000;
+    state.days = parseInt($('sDays').value, 10) || 10;
+    state.startDate = $('sDate').value || todayISO();
+    save(); render();
+  });
+
+  $('btnExport').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'euro-flip-challenge.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $('btnImport').addEventListener('click', () => $('fileImport').click());
+  $('fileImport').addEventListener('change', ev => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    f.text().then(txt => {
+      const data = JSON.parse(txt);
+      if (typeof data.start !== 'number' || !Array.isArray(data.txns)) throw new Error('bad file');
+      state = data; save(); render();
+    }).catch(() => alert('That file is not a valid challenge export.'));
+    ev.target.value = '';
+  });
+  $('btnReset').addEventListener('click', () => {
+    if (!confirm('Delete all transactions and settings?')) return;
+    state = { start: 100, goal: 1000, days: 10, startDate: todayISO(), txns: [] };
+    save(); render();
+  });
+
+  window.addEventListener('resize', () => renderChart(Math.min(Math.max(dayIndex(todayISO()), 0), state.days)));
+  render();
+})();
+</script>
+</body>
+</html>
